@@ -122,6 +122,38 @@ limited password configuration validation against a supplied password configurat
 magnetron validate passwords.yml
 ```
 
+### Configuration file paths from the environment
+
+For deployments where command-line arguments are inconvenient, you can supply
+configuration paths using environment variables:
+
+- `MAGNETRON_CONFIG_FILE`: used by `serve`, `config init`, `config show` and
+  `config validate`.
+- `MAGNETRON_PASSWORD_FILE`: used by `password init`, `password validate` and
+  `password check`. When set, it also overrides the `PasswordFile` setting in
+  the loaded configuration (as shown by `config show`); password authentication
+  must still be enabled separately.
+
+An explicit positional file path takes precedence over its corresponding
+environment variable. Unset or empty environment variables leave the existing
+behavior unchanged.
+
+For example, on a POSIX shell:
+
+```shell
+export MAGNETRON_CONFIG_FILE=/path/to/config.yml
+export MAGNETRON_PASSWORD_FILE=/path/to/passwords.yml
+magnetron config init
+magnetron password init
+magnetron config validate
+magnetron serve
+```
+
+The Docker image defaults `MAGNETRON_CONFIG_FILE` to
+`/usr/local/var/magnetron/config.yml`. Set it with Docker's
+`--env MAGNETRON_CONFIG_FILE=/path/to/config.yml` to use another path within
+the container, without overriding the image's command.
+
 ### Running Magnetron
 ___
 

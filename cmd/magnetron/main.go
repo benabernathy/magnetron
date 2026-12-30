@@ -17,6 +17,11 @@ import (
 
 var magnetronVersion = "0.6.0"
 
+const (
+	configFileEnv   = "MAGNETRON_CONFIG_FILE"
+	passwordFileEnv = "MAGNETRON_PASSWORD_FILE"
+)
+
 var (
 	//go:embed banner.txt
 	banner string
@@ -110,13 +115,36 @@ func main() {
 
 }
 
+// filePath accepts an explicit positional path first, falling back to an
+// environment variable only when no positional argument is supplied.
+func filePath(cCtx *cli.Context, envName, description string) (string, error) {
+	switch cCtx.Args().Len() {
+	case 0:
+		if path := os.Getenv(envName); path != "" {
+			return path, nil
+		}
+	case 1:
+		if path := cCtx.Args().First(); path != "" {
+			return path, nil
+		}
+	}
+	return "", fmt.Errorf("expected one %s path or set %s without a path argument", description, envName)
+}
+
+func readEffectiveConfig(path string) config.Config {
+	cfg := config.ReadConfigFile(path)
+	if passwordPath := os.Getenv(passwordFileEnv); passwordPath != "" {
+		cfg.PasswordFile = passwordPath
+	}
+	return cfg
+}
+
 func initConfig(cCtx *cli.Context) error {
 
-	if cCtx.Args().Len() != 1 {
-		log.Fatal("Expected config destination file path. e.g. ~/config.yaml")
+	configDest, err := filePath(cCtx, configFileEnv, "configuration destination file")
+	if err != nil {
+		return err
 	}
-
-	configDest := cCtx.Args().First()
 	defaultConfig := config.GetDefaultConfig()
 	config.WriteConfig(defaultConfig, configDest)
 
@@ -127,13 +155,12 @@ func initConfig(cCtx *cli.Context) error {
 
 func validateConfig(cCtx *cli.Context) error {
 
-	if cCtx.Args().Len() != 1 {
-		log.Fatal("Expected config file path. e.g. ~/config.yaml")
+	configPath, err := filePath(cCtx, configFileEnv, "configuration file")
+	if err != nil {
+		return err
 	}
 
-	configPath := cCtx.Args().First()
-
-	c := config.ReadConfigFile(configPath)
+	c := readEffectiveConfig(configPath)
 
 	c.Validate()
 
@@ -144,13 +171,12 @@ func validateConfig(cCtx *cli.Context) error {
 func showEffectiveConfig(cCtx *cli.Context) error {
 	log.Println("Effective configuration is...")
 
-	if cCtx.Args().Len() != 1 {
-		log.Fatal("Expected config file path. e.g. ~/config.yaml")
+	configPath, err := filePath(cCtx, configFileEnv, "configuration file")
+	if err != nil {
+		return err
 	}
 
-	configPath := cCtx.Args().First()
-
-	cfg := config.ReadConfigFile(configPath)
+	cfg := readEffectiveConfig(configPath)
 
 	configYaml, err := yaml.Marshal(&cfg)
 
@@ -169,13 +195,11 @@ func serve(cCtx *cli.Context) error {
 
 	log.Printf("Magnetron Hotline Tracker %s, %s", magnetronVersion, Commit)
 
-	if cCtx.Args().Len() != 1 {
-		log.Printf("Args: %s", cCtx.Args())
-		log.Fatalf("Expected config file path. e.g. ~/config.yaml, %s", cCtx.Args().First())
+	configPath, err := filePath(cCtx, configFileEnv, "configuration file")
+	if err != nil {
+		return err
 	}
-
-	configPath := cCtx.Args().First()
-	cfg := config.ReadConfigFile(configPath)
+	cfg := readEffectiveConfig(configPath)
 
 	var passwordCfg *config.PasswordConfig
 	if cfg.EnablePasswords {
@@ -225,11 +249,12 @@ func encryptPassword(cCtx *cli.Context) error {
 
 func checkPassword(cCtx *cli.Context) error {
 
-	if cCtx.Args().Len() != 1 {
-		log.Fatal("Expected config file path. e.g. ~/passwords.yaml")
+	passwordPath, err := filePath(cCtx, passwordFileEnv, "password configuration file")
+	if err != nil {
+		return err
 	}
 
-	passwordConfig := config.ReadPasswordConfigFile(cCtx.Args().First())
+	passwordConfig := config.ReadPasswordConfigFile(passwordPath)
 
 	password, err := registry.PromptUserForPassword()
 
@@ -248,11 +273,10 @@ func checkPassword(cCtx *cli.Context) error {
 
 func initPasswordConfig(cCtx *cli.Context) error {
 
-	if cCtx.Args().Len() != 1 {
-		log.Fatal("Expected config destination file path. e.g. ~/passwords.yaml")
+	configDest, err := filePath(cCtx, passwordFileEnv, "password configuration destination file")
+	if err != nil {
+		return err
 	}
-
-	configDest := cCtx.Args().First()
 	defaultConfig := config.GetDefaultPasswordConfig()
 	config.WritePasswordConfig(*defaultConfig, configDest)
 
@@ -263,11 +287,10 @@ func initPasswordConfig(cCtx *cli.Context) error {
 
 func validatePasswordConfig(cCtx *cli.Context) error {
 
-	if cCtx.Args().Len() != 1 {
-		log.Fatal("Expected config file path. e.g. ~/passwords.yaml")
+	configPath, err := filePath(cCtx, passwordFileEnv, "password configuration file")
+	if err != nil {
+		return err
 	}
-
-	configPath := cCtx.Args().First()
 
 	c := config.ReadPasswordConfigFile(configPath)
 
