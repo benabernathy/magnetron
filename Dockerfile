@@ -15,4 +15,5 @@ COPY --from=builder /app/magnetron /app/magnetron
 
 EXPOSE 5499 5498 8080
 #ENTRYPOINT [ "/app/magnetron" ]
-CMD ["/app/magnetron", "serve", "/usr/local/var/magnetron/config.yml"]
+ENV MAGNETRON_CONFIG_FILE=/usr/local/var/magnetron/config.yml
+CMD ["/app/magnetron", "serve"]
